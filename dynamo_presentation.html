@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Projet DYNAMO - Présentation 3D Interactive</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        #info-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 25px;
+            border-radius: 15px;
+            max-width: 400px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+            z-index: 100;
+            transition: all 0.3s ease;
+        }
+
+        #info-panel h1 {
+            color: #667eea;
+            font-size: 24px;
+            margin-bottom: 15px;
+            font-weight: 700;
+        }
+
+        #info-panel h2 {
+            color: #764ba2;
+            font-size: 18px;
+            margin-top: 15px;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        #info-panel p, #info-panel ul {
+            color: #333;
+            font-size: 14px;
+            line-height: 1.6;
+            margin-bottom: 10px;
+        }
+
+        #info-panel ul {
+            padding-left: 20px;
+        }
+
+        #info-panel li {
+            margin-bottom: 5px;
+        }
+
+        .stat-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 10px 0;
+            text-align: center;
+        }
+
+        .stat-box .number {
+            font-size: 32px;
+            font-weight: bold;
+            display: block;
+        }
+
+        .stat-box .label {
+            font-size: 12px;
+            opacity: 0.9;
+        }
+
+        #navigation {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+            z-index: 100;
+        }
+
+        .nav-btn {
+            background: rgba(255, 255, 255, 0.95);
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            color: #667eea;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+            transition: all 0.3s ease;
+        }
+
+        .nav-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+            background: white;
+        }
+
+        .nav-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        #progress-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 0%;
+            height: 4px;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.5s ease;
+            z-index: 101;
+        }
+
+        .timeline {
+            margin-top: 15px;
+        }
+
+        .timeline-item {
+            padding: 10px;
+            border-left: 3px solid #667eea;
+            margin-left: 10px;
+            margin-bottom: 10px;
+        }
+
+        .timeline-item .date {
+            font-weight: bold;
+            color: #764ba2;
+            font-size: 12px;
+        }
+
+        .timeline-item .activity {
+            color: #555;
+            font-size: 13px;
+            margin-top: 3px;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease;
+        }
+    </style>
+</head>
+<body>
+    <div id="progress-bar"></div>
+    <div id="canvas-container"></div>
+    
+    <div id="info-panel" class="fade-in">
+        <h1>🚀 Projet DYNAMO</h1>
+        <p><strong>Programme d'Appui à la Formation et à l'Emploi des Jeunes Tunisiens</strong></p>
+        <div class="stat-box">
+            <span class="number">24</span>
+            <span class="label">Mois de Durée</span>
+        </div>
+        <div class="stat-box">
+            <span class="number">1.98M €</span>
+            <span class="label">Budget Total</span>
+        </div>
+    </div>
+
+    <div id="navigation">
+        <button class="nav-btn active" onclick="showSection(0)">Vue d'ensemble</button>
+        <button class="nav-btn" onclick="showSection(1)">Objectifs</button>
+        <button class="nav-btn" onclick="showSection(2)">Avancement</button>
+        <button class="nav-btn" onclick="showSection(3)">Planification</button>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // Three.js Setup
+        let scene, camera, renderer, cubes = [], currentSection = 0;
+        const sections = [
+            {
+                title: "🚀 Projet DYNAMO",
+                content: `
+                    <p><strong>Programme d'Appui à la Formation et à l'Emploi des Jeunes Tunisiens</strong></p>
+                    <h2>📍 Informations Clés</h2>
+                    <ul>
+                        <li><strong>Durée:</strong> 24 mois (Oct 2024 - Sept 2026)</li>
+                        <li><strong>Zones:</strong> Kébili, Sidi Bouzid, Grand Tunis</li>
+                        <li><strong>Budget:</strong> 1 983 000 €</li>
+                        <li><strong>Consortium:</strong> We World-GVC & Elis</li>
+                    </ul>
+                    <div class="stat-box">
+                        <span class="number">3</span>
+                        <span class="label">Zones d'Intervention</span>
+                    </div>
+                `,
+                color: 0x667eea
+            },
+            {
+                title: "🎯 Objectifs & Logique d'Intervention",
+                content: `
+                    <h2>4 Axes Principaux</h2>
+                    <ul>
+                        <li><strong>1. Renforcement des Centres:</strong> Valorisation et équipements IVECO</li>
+                        <li><strong>2. Sécurisation des Parcours:</strong> Bourses, mobilité, stages</li>
+                        <li><strong>3. Auto-emploi:</strong> Micro-projets et coaching</li>
+                        <li><strong>4. Nexus Formation-Emploi:</strong> Alignement entreprises/centres</li>
+                    </ul>
+                    <div class="stat-box">
+                        <span class="number">100</span>
+                        <span class="label">Jeunes Entrepreneurs Formés</span>
+                    </div>
+                `,
+                color: 0x764ba2
+            },
+            {
+                title: "📊 État d'Avancement (Oct 2025)",
+                content: `
+                    <h2>Résultats Clés</h2>
+                    <ul>
+                        <li><strong>R1:</strong> Diagnostic entreprises réalisé</li>
+                        <li><strong>R2:</strong> 83 postes d'insertion identifiés</li>
+                        <li><strong>R3:</strong> Plateforme numérique en cours</li>
+                    </ul>
+                    <div class="timeline">
+                        <div class="timeline-item">
+                            <div class="date">Fév-Juin 2025</div>
+                            <div class="activity">2 réunions COPIL + 11 réunions centrales</div>
+                        </div>
+                        <div class="timeline-item">
+                            <div class="date">Août 2025</div>
+                            <div class="activity">Diagnostic santé & opportunités lancé</div>
+                        </div>
+                    </div>
+                `,
+                color: 0x48bb78
+            },
+            {
+                title: "📅 Planification 2025/2026",
+                content: `
+                    <h2>Actions Immédiates</h2>
+                    <div class="timeline">
+                        <div class="timeline-item">
+                            <div class="date">Sept-Oct 2025</div>
+                            <div class="activity">Comités de sélection + Campagne sensibilisation</div>
+                        </div>
+                        <div class="timeline-item">
+                            <div class="date">Nov 2025</div>
+                            <div class="activity">Signature conventions + Formation formateurs</div>
+                        </div>
+                        <div class="timeline-item">
+                            <div class="date">Fév 2026</div>
+                            <div class="activity">Lancement 1ère cohorte (6 cours, 2 par centre)</div>
+                        </div>
+                    </div>
+                    <div class="stat-box">
+                        <span class="number">30</span>
+                        <span class="label">Entreprises Accompagnées</span>
+                    </div>
+                `,
+                color: 0xf6ad55
+            }
+        ];
+
+        function init() {
+            // Scene
+            scene = new THREE.Scene();
+            scene.fog = new THREE.Fog(0x667eea, 10, 50);
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 15;
+            camera.position.y = 5;
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setClearColor(0x000000, 0);
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const pointLight1 = new THREE.PointLight(0x667eea, 1, 100);
+            pointLight1.position.set(10, 10, 10);
+            scene.add(pointLight1);
+
+            const pointLight2 = new THREE.PointLight(0x764ba2, 1, 100);
+            pointLight2.position.set(-10, -10, 10);
+            scene.add(pointLight2);
+
+            // Create 3D objects representing data
+            createDataVisualization();
+
+            // Handle window resize
+            window.addEventListener('resize', onWindowResize, false);
+
+            // Start animation
+            animate();
+        }
+
+        function createDataVisualization() {
+            // Create central sphere (main project)
+            const sphereGeometry = new THREE.SphereGeometry(2, 32, 32);
+            const sphereMaterial = new THREE.MeshPhongMaterial({
+                color: 0x667eea,
+                emissive: 0x667eea,
+                emissiveIntensity: 0.2,
+                shininess: 100
+            });
+            const sphere = new THREE.Mesh(sphereGeometry, sphereMaterial);
+            scene.add(sphere);
+            cubes.push(sphere);
+
+            // Create orbiting cubes (representing different aspects)
+            const aspects = [
+                { color: 0x764ba2, size: 1, distance: 6, speed: 0.01 },
+                { color: 0x48bb78, size: 1.2, distance: 7, speed: 0.015 },
+                { color: 0xf6ad55, size: 0.8, distance: 5, speed: 0.012 },
+                { color: 0xed64a6, size: 1, distance: 8, speed: 0.008 }
+            ];
+
+            aspects.forEach((aspect, index) => {
+                const geometry = new THREE.BoxGeometry(aspect.size, aspect.size, aspect.size);
+                const material = new THREE.MeshPhongMaterial({
+                    color: aspect.color,
+                    emissive: aspect.color,
+                    emissiveIntensity: 0.3,
+                    shininess: 100
+                });
+                const cube = new THREE.Mesh(geometry, material);
+                
+                const angle = (index / aspects.length) * Math.PI * 2;
+                cube.position.x = Math.cos(angle) * aspect.distance;
+                cube.position.z = Math.sin(angle) * aspect.distance;
+                cube.userData = { 
+                    angle: angle, 
+                    distance: aspect.distance, 
+                    speed: aspect.speed,
+                    baseY: Math.sin(angle * 2) * 2
+                };
+                
+                scene.add(cube);
+                cubes.push(cube);
+            });
+
+            // Create connecting lines
+            aspects.forEach((aspect, index) => {
+                const angle = (index / aspects.length) * Math.PI * 2;
+                const points = [];
+                points.push(new THREE.Vector3(0, 0, 0));
+                points.push(new THREE.Vector3(
+                    Math.cos(angle) * aspect.distance,
+                    Math.sin(angle * 2) * 2,
+                    Math.sin(angle) * aspect.distance
+                ));
+                
+                const lineGeometry = new THREE.BufferGeometry().setFromPoints(points);
+                const lineMaterial = new THREE.LineBasicMaterial({ 
+                    color: aspect.color, 
+                    transparent: true, 
+                    opacity: 0.3 
+                });
+                const line = new THREE.Line(lineGeometry, lineMaterial);
+                scene.add(line);
+            });
+
+            // Create particle system
+            createParticles();
+        }
+
+        function createParticles() {
+            const particlesGeometry = new THREE.BufferGeometry();
+            const particlesCount = 1000;
+            const posArray = new Float32Array(particlesCount * 3);
+
+            for(let i = 0; i < particlesCount * 3; i++) {
+                posArray[i] = (Math.random() - 0.5) * 50;
+            }
+
+            particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            const particlesMaterial = new THREE.PointsMaterial({
+                size: 0.05,
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0.6
+            });
+
+            const particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
+            scene.add(particlesMesh);
+            cubes.push(particlesMesh);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Rotate central sphere
+            if (cubes[0]) {
+                cubes[0].rotation.y += 0.005;
+                cubes[0].rotation.x += 0.002;
+            }
+
+            // Animate orbiting cubes
+            for (let i = 1; i < cubes.length - 1; i++) {
+                const cube = cubes[i];
+                if (cube.userData.angle !== undefined) {
+                    cube.userData.angle += cube.userData.speed;
+                    cube.position.x = Math.cos(cube.userData.angle) * cube.userData.distance;
+                    cube.position.z = Math.sin(cube.userData.angle) * cube.userData.distance;
+                    cube.position.y = cube.userData.baseY + Math.sin(cube.userData.angle * 3) * 0.5;
+                    cube.rotation.x += 0.01;
+                    cube.rotation.y += 0.01;
+                }
+            }
+
+            // Rotate particles
+            if (cubes[cubes.length - 1]) {
+                cubes[cubes.length - 1].rotation.y += 0.0005;
+            }
+
+            // Camera movement
+            camera.position.x = Math.sin(Date.now() * 0.0001) * 2;
+            camera.lookAt(scene.position);
+
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function showSection(index) {
+            currentSection = index;
+            const section = sections[index];
+            
+            // Update info panel
+            const panel = document.getElementById('info-panel');
+            panel.innerHTML = `<h1>${section.title}</h1>${section.content}`;
+            panel.classList.remove('fade-in');
+            void panel.offsetWidth; // Trigger reflow
+            panel.classList.add('fade-in');
+
+            // Update active button
+            document.querySelectorAll('.nav-btn').forEach((btn, i) => {
+                btn.classList.toggle('active', i === index);
+            });
+
+            // Update progress bar
+            const progress = ((index + 1) / sections.length) * 100;
+            document.getElementById('progress-bar').style.width = progress + '%';
+
+            // Change scene colors
+            if (cubes[0]) {
+                cubes[0].material.color.setHex(section.color);
+                cubes[0].material.emissive.setHex(section.color);
+            }
+        }
+
+        // Initialize
+        init();
+    </script>
+</body>
+</html>
